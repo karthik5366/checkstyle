@@ -55,4 +55,21 @@ public interface CommentListener {
                             int startLineNo, int startColNo,
                             int endLineNo, int endColNo);
 
+    /**
+     * Report the location of a Markdown comment made of one or more
+     * lines starting with {@code ///}. The content is the raw token
+     * text with line terminators normalized to {@code \n} and without
+     * a trailing line terminator; implementations strip {@code ///}
+     * from each line.
+     *
+     * @param content the normalized Markdown comment content.
+     * @param startLineNo the starting line number
+     * @param startColNo the starting column number
+     * @param endLineNo the ending line number
+     * @param endColNo the ending column number
+     */
+    void reportMarkdownComment(String content,
+                               int startLineNo, int startColNo,
+                               int endLineNo, int endColNo);
+
 }

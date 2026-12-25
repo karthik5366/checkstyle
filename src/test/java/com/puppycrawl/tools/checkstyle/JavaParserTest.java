@@ -23,6 +23,9 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocContentLocationCheck.MSG_JAVADOC_CONTENT_SECOND_LINE;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -228,6 +231,166 @@ public class JavaParserTest extends AbstractModuleTestSupport {
         assertWithMessage("Invalid block comments")
             .that(counter.blockComments)
             .isEqualTo(Arrays.asList("5,4", "8,0"));
+    }
+
+    @Test
+    public void testMarkdownCommentTrailingVsBeginningOfLine() throws Exception {
+        final DetailAST root = parseMarkdownSource("class MdTest {\n"
+                + "    int x; /// trailing\n"
+                + "    /// doc\n"
+                + "    int y;\n"
+                + "}\n");
+
+        final Optional<DetailAST> trailing = TestUtil.findTokenInAstByPredicate(root,
+            ast -> ast.getType() == TokenTypes.SINGLE_LINE_COMMENT && ast.getLineNo() == 2);
+        assertWithMessage("Trailing /// should be a single-line comment")
+                .that(trailing.isPresent())
+                .isTrue();
+        assertWithMessage("Unexpected trailing comment column")
+                .that(trailing.orElseThrow().getColumnNo())
+                .isEqualTo(11);
+
+        final Optional<DetailAST> markdown = TestUtil.findTokenInAstByPredicate(root,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("Markdown comment should be present")
+                .that(markdown.isPresent())
+                .isTrue();
+        final DetailAST comment = markdown.orElseThrow();
+        assertWithMessage("Unexpected Markdown comment line")
+                .that(comment.getLineNo())
+                .isEqualTo(3);
+        assertWithMessage("Unexpected Markdown comment column")
+                .that(comment.getColumnNo())
+                .isEqualTo(4);
+        assertWithMessage("Unexpected Markdown comment text")
+                .that(comment.getText())
+                .isEqualTo("///");
+        final DetailAST content = comment.getFirstChild();
+        assertWithMessage("Unexpected Markdown content column")
+                .that(content.getColumnNo())
+                .isEqualTo(7);
+        assertWithMessage("Unexpected Markdown content")
+                .that(content.getText())
+                .isEqualTo(" doc");
+    }
+
+    @Test
+    public void testMarkdownCommentFourSlashes() throws Exception {
+        final DetailAST root = parseMarkdownSource("//// doc\nclass MdTest {}\n");
+        final Optional<DetailAST> markdown = TestUtil.findTokenInAstByPredicate(root,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("Markdown comment should be present")
+                .that(markdown.isPresent())
+                .isTrue();
+        assertWithMessage("Content should start with slash")
+                .that(markdown.orElseThrow().getFirstChild().getText())
+                .isEqualTo("/ doc");
+    }
+
+    @Test
+    public void testMarkdownCommentIndented() throws Exception {
+        final DetailAST root = parseMarkdownSource(
+                "class MdTest {\n  /// doc\n  int y;\n}\n");
+        final Optional<DetailAST> markdown = TestUtil.findTokenInAstByPredicate(root,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("Markdown comment should be present")
+                .that(markdown.isPresent())
+                .isTrue();
+        final DetailAST comment = markdown.orElseThrow();
+        assertWithMessage("Unexpected indented Markdown column")
+                .that(comment.getColumnNo())
+                .isEqualTo(2);
+        assertWithMessage("Unexpected indented Markdown content column")
+                .that(comment.getFirstChild().getColumnNo())
+                .isEqualTo(5);
+    }
+
+    @Test
+    public void testMarkdownCommentThreeLines() throws Exception {
+        final DetailAST root = parseMarkdownSource("class MdTest {\n"
+                + "/// Summary.\n"
+                + "/// @param x value\n"
+                + "/// @return result\n"
+                + "void m(int x) {}\n"
+                + "}\n");
+        final Optional<DetailAST> markdown = TestUtil.findTokenInAstByPredicate(root,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("Markdown comment should be present")
+                .that(markdown.isPresent())
+                .isTrue();
+        final DetailAST content = markdown.orElseThrow().getFirstChild();
+        assertWithMessage("Unexpected Markdown content line")
+                .that(content.getLineNo())
+                .isEqualTo(2);
+        assertWithMessage("Unexpected Markdown content")
+                .that(content.getText())
+                .isEqualTo(" Summary.\n @param x value\n @return result");
+    }
+
+    @Test
+    public void testMarkdownCommentCrLfAndCr() throws Exception {
+        final DetailAST crlfRoot = parseMarkdownSource(
+                "class MdTest {\r\n/// doc\r\n/// more\r\nint y;\r\n}\r\n");
+        final Optional<DetailAST> crlfMarkdown = TestUtil.findTokenInAstByPredicate(crlfRoot,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("CRLF Markdown comment should be present")
+                .that(crlfMarkdown.isPresent())
+                .isTrue();
+        final String crlfContent = crlfMarkdown.orElseThrow().getFirstChild().getText();
+        assertWithMessage("Unexpected CRLF Markdown content")
+                .that(crlfContent)
+                .isEqualTo(" doc\n more");
+        assertWithMessage("CRLF Markdown content should have no carriage returns")
+                .that(crlfContent.contains("\r"))
+                .isFalse();
+
+        final DetailAST crRoot = parseMarkdownSource("class MdTest {\r/// doc\rint y;\r}\r");
+        final Optional<DetailAST> crMarkdown = TestUtil.findTokenInAstByPredicate(crRoot,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("CR Markdown comment should be present")
+                .that(crMarkdown.isPresent())
+                .isTrue();
+        final String crContent = crMarkdown.orElseThrow().getFirstChild().getText();
+        assertWithMessage("Unexpected CR Markdown content")
+                .that(crContent)
+                .isEqualTo(" doc");
+        assertWithMessage("CR Markdown content should have no carriage returns")
+                .that(crContent.contains("\r"))
+                .isFalse();
+    }
+
+    @Test
+    public void testMarkdownCommentEofAndBare() throws Exception {
+        final DetailAST eofRoot = parseMarkdownSource("class MdTest {}\n/// doc");
+        final Optional<DetailAST> eofMarkdown = TestUtil.findTokenInAstByPredicate(eofRoot,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("EOF Markdown comment should be present")
+                .that(eofMarkdown.isPresent())
+                .isTrue();
+        assertWithMessage("Unexpected EOF Markdown content")
+                .that(eofMarkdown.orElseThrow().getFirstChild().getText())
+                .isEqualTo(" doc");
+
+        final DetailAST bareRoot = parseMarkdownSource("///\nclass MdTest {}\n");
+        final Optional<DetailAST> bareMarkdown = TestUtil.findTokenInAstByPredicate(bareRoot,
+            ast -> ast.getType() == TokenTypes.MARKDOWN_COMMENT);
+        assertWithMessage("Bare Markdown comment should be present")
+                .that(bareMarkdown.isPresent())
+                .isTrue();
+        assertWithMessage("Unexpected bare Markdown content")
+                .that(bareMarkdown.orElseThrow().getFirstChild().getText())
+                .isEqualTo("");
+    }
+
+    private static DetailAST parseMarkdownSource(String source) throws Exception {
+        final Path path = Files.createTempFile("MarkdownJavadoc", ".java");
+        try {
+            Files.writeString(path, source, StandardCharsets.UTF_8);
+            return JavaParser.parseFile(path.toFile(), JavaParser.Options.WITH_COMMENTS);
+        }
+        finally {
+            Files.deleteIfExists(path);
+        }
     }
 
     @Test

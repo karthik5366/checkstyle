@@ -71,6 +71,8 @@
                     SINGLE_LINE_COMMENT</a>
                 , <a href="../../apidocs/com/puppycrawl/tools/checkstyle/api/TokenTypes.html#BLOCK_COMMENT_BEGIN">
                     BLOCK_COMMENT_BEGIN</a>
+                , <a href="../../apidocs/com/puppycrawl/tools/checkstyle/api/TokenTypes.html#MARKDOWN_COMMENT">
+                    MARKDOWN_COMMENT</a>
                   .
               </td>
               <td>
@@ -78,6 +80,8 @@
                     SINGLE_LINE_COMMENT</a>
                 , <a href="../../apidocs/com/puppycrawl/tools/checkstyle/api/TokenTypes.html#BLOCK_COMMENT_BEGIN">
                     BLOCK_COMMENT_BEGIN</a>
+                , <a href="../../apidocs/com/puppycrawl/tools/checkstyle/api/TokenTypes.html#MARKDOWN_COMMENT">
+                    MARKDOWN_COMMENT</a>
                   .
               </td>
               <td>6.10</td>

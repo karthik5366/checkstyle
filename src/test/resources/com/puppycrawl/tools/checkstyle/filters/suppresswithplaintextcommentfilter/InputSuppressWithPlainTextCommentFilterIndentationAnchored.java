@@ -18,7 +18,7 @@ throwsIndent = (default)4
 
 
 com.puppycrawl.tools.checkstyle.checks.indentation.CommentsIndentationCheck
-tokens = (default)SINGLE_LINE_COMMENT, BLOCK_COMMENT_BEGIN
+tokens = (default)SINGLE_LINE_COMMENT, BLOCK_COMMENT_BEGIN, MARKDOWN_COMMENT
 
 
 */

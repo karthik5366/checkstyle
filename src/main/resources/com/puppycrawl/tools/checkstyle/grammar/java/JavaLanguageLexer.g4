@@ -124,12 +124,13 @@ tokens {
     LITERAL_OPEN, LITERAL_REQUIRES, LITERAL_TRANSITIVE, LITERAL_EXPORTS,
     LITERAL_OPENS, LITERAL_TO, LITERAL_USES, LITERAL_PROVIDES, LITERAL_WITH,
     MODULE_DEF, DIRECTIVE_BLOCK, REQUIRES, EXPORTS, OPENS, USES, PROVIDES,
-    TO, WITH
+    TO, WITH, MARKDOWN_COMMENT
 }
 
 @header {
 import com.puppycrawl.tools.checkstyle.grammar.CommentListener;
 import com.puppycrawl.tools.checkstyle.grammar.CrAwareLexerSimulator;
+import org.antlr.v4.runtime.misc.Interval;
 }
 
 @lexer::members {
@@ -155,6 +156,32 @@ import com.puppycrawl.tools.checkstyle.grammar.CrAwareLexerSimulator;
      */
     public void setCommentListener(CommentListener commentListener) {
             this.commentListener = commentListener;
+    }
+
+    /**
+     * Checks whether only spaces and tabs precede the current token
+     * on its starting line, so a {@code ///} comment is at the
+     * beginning of a line (possibly indented) rather than trailing
+     * code. A token at column zero trivially satisfies this; the
+     * explicit check avoids an inverted {@code Interval} there.
+     *
+     * @return true only if spaces and tabs precede the token on its line
+     */
+    private boolean isOnlySpacesTabsBeforeOnLine() {
+        if (_tokenStartCharPositionInLine == 0) {
+            return true;
+        }
+        final String before = _input.getText(Interval.of(
+            _tokenStartCharIndex - _tokenStartCharPositionInLine, _tokenStartCharIndex - 1));
+        boolean onlySpacesTabs = true;
+        for (int index = 0; index < before.length(); index++) {
+            final char beforeChar = before.charAt(index);
+            if (beforeChar != ' ' && beforeChar != '\t') {
+                onlySpacesTabs = false;
+                break;
+            }
+        }
+        return onlySpacesTabs;
     }
 
     /** Tracks the starting line of a block comment. */
@@ -390,6 +417,36 @@ BLOCK_COMMENT_BEGIN:
         commentListener.reportBlockComment("/*", startLine, startCol,
             _interp.getLine(), _interp.getCharPositionInLine() - 1);
         startLine = startCol = -1;
+    } -> channel(COMMENTS);
+
+MARKDOWN_COMMENT:
+    { isOnlySpacesTabsBeforeOnLine() }?
+    // Match first Markdown line; predicate above requires beginning of line
+    '///' ~[\r\n]*
+    // Match following Markdown lines, possibly indented
+     ( ('\r\n' | '\n' | '\r') [ \t]* '///' ~[\r\n]* )*
+    // Match optional terminating newline of last line (or nothing at EOF)
+     ( '\r\n' | '\n' | '\r' )?
+    {
+        // Compute end position from raw text, treating '\r\n' as one separator
+        String rawText = getText();
+        String strippedText = rawText;
+        if (strippedText.endsWith("\r\n")) {
+            strippedText = strippedText.substring(0, strippedText.length() - 2);
+        }
+        else if (strippedText.endsWith("\n") || strippedText.endsWith("\r")) {
+            strippedText = strippedText.substring(0, strippedText.length() - 1);
+        }
+        final String normalizedText = strippedText.replace("\r\n", "\n")
+            .replace('\r', '\n');
+        final String[] segments = normalizedText.split("\n", -1);
+        final int lineCount = segments.length;
+        final int endLineNo = _tokenStartLine + lineCount - 1;
+        final int endColNo = (lineCount == 1 ? _tokenStartCharPositionInLine : 0)
+            + segments[lineCount - 1].length() - 1;
+        commentListener.reportMarkdownComment(normalizedText,
+            _tokenStartLine, _tokenStartCharPositionInLine, endLineNo, endColNo);
+        setText(normalizedText);
     } -> channel(COMMENTS);
 
 SINGLE_LINE_COMMENT:

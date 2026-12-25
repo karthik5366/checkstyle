@@ -199,7 +199,7 @@ public final class JavaParser {
 
     /**
      * Create comment AST from token. Depending on token type
-     * SINGLE_LINE_COMMENT or BLOCK_COMMENT_BEGIN is created.
+     * SINGLE_LINE_COMMENT, MARKDOWN_COMMENT or BLOCK_COMMENT_BEGIN is created.
      *
      * @param token to create the AST
      * @return DetailAST of comment node
@@ -208,6 +208,9 @@ public final class JavaParser {
         final DetailAST commentAst;
         if (token.getType() == TokenTypes.SINGLE_LINE_COMMENT) {
             commentAst = createSlCommentNode(token);
+        }
+        else if (token.getType() == TokenTypes.MARKDOWN_COMMENT) {
+            commentAst = ParserUtil.createMarkdownCommentNode(token);
         }
         else {
             commentAst = ParserUtil.createBlockCommentNode(token);

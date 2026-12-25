@@ -487,6 +487,82 @@ public class FileContentsTest {
                 .isEqualTo(UnsupportedOperationException.class);
     }
 
+    @Test
+    public void testReportMarkdownCommentThreeLines() {
+        final FileContents fileContents = new FileContents(new FileText(new File("filename"),
+                Arrays.asList("class Holder {", "/// Summary.", "/// @param x value",
+                        "/// @return result", "}")));
+        fileContents.reportMarkdownComment(
+                "/// Summary.\n/// @param x value\n/// @return result", 2, 0, 4, 17);
+
+        // Key is endLineNo - 1, the same convention as javadocComments.
+        final TextBlock comment = fileContents.getMarkdownComments().get(3);
+        assertWithMessage("Invalid Markdown comment text")
+                .that(comment.getText())
+                .isEqualTo(new String[] {" Summary.", " @param x value", " @return result"});
+        assertWithMessage("Invalid Markdown comment start line")
+                .that(comment.getStartLineNo())
+                .isEqualTo(2);
+        assertWithMessage("Invalid Markdown comment end line")
+                .that(comment.getEndLineNo())
+                .isEqualTo(4);
+        assertWithMessage("Invalid Markdown comment start column")
+                .that(comment.getStartColNo())
+                .isEqualTo(0);
+        assertWithMessage("Invalid Markdown comment end column")
+                .that(comment.getEndColNo())
+                .isEqualTo(17);
+        assertWithMessage("Should intersect Markdown comment")
+                .that(fileContents.hasIntersectionWithComment(3, 5, 3, 6))
+                .isTrue();
+        assertWithMessage("Should not intersect before Markdown comment")
+                .that(fileContents.hasIntersectionWithComment(1, 0, 1, 1))
+                .isFalse();
+    }
+
+    @Test
+    public void testReportMarkdownCommentFourSlashesAndIndent() {
+        final FileContents fileContents = new FileContents(new FileText(new File("filename"),
+                Arrays.asList("//// doc", "  /// next")));
+        fileContents.reportMarkdownComment("//// doc\n  /// next", 1, 0, 2, 8);
+
+        final TextBlock comment = fileContents.getMarkdownComments().get(1);
+        assertWithMessage("Should strip exactly three slashes per line")
+                .that(comment.getText())
+                .isEqualTo(new String[] {"/ doc", " next"});
+        assertWithMessage("Invalid Markdown comment start line")
+                .that(comment.getStartLineNo())
+                .isEqualTo(1);
+    }
+
+    @Test
+    public void testReportMarkdownCommentCrLfAndCr() {
+        final FileContents fileContents = new FileContents(new FileText(new File("filename"),
+                Arrays.asList("/// a", "/// b", "/// c")));
+        fileContents.reportMarkdownComment("/// a\r\n/// b\r/// c", 1, 0, 3, 4);
+
+        final TextBlock comment = fileContents.getMarkdownComments().get(2);
+        assertWithMessage("Markdown comment text should have no carriage returns")
+                .that(comment.getText())
+                .isEqualTo(new String[] {" a", " b", " c"});
+        assertWithMessage("Markdown comment text should have no carriage returns")
+                .that(String.join("\n", comment.getText()).contains("\r"))
+                .isFalse();
+    }
+
+    @Test
+    public void testUnmodifiableGetMarkdownComments() {
+        final FileContents markdownComments = new FileContents(new FileText(new File("filename"),
+                Collections.singletonList("/// comment")));
+        markdownComments.reportMarkdownComment("/// comment", 1, 0, 1, 10);
+        final Map<Integer, TextBlock> comments = markdownComments.getMarkdownComments();
+        final Exception ex = getExpectedThrowable(UnsupportedOperationException.class,
+                () -> comments.remove(0));
+        assertWithMessage("Exception message not expected")
+                .that(ex.getClass())
+                .isEqualTo(UnsupportedOperationException.class);
+    }
+
     private static FileContents createFileContents(List<String> lines) {
         return new FileContents(new FileText(new File("filename"), lines));
     }

@@ -6944,6 +6944,25 @@ public final class TokenTypes {
      */
     public static final int WITH = JavaLanguageLexer.WITH;
 
+    /**
+     * Beginning of a Markdown comment: {@code ///}.
+     *
+     * <p>For example:</p>
+     * {@snippet :
+     * /// Comment content
+     * }
+     *
+     * <p>parses as:</p>
+     * {@snippet :
+     * MARKDOWN_COMMENT -> ///
+     *  `--COMMENT_CONTENT ->  Comment content
+     * }
+     *
+     * @since 14.6.0
+     */
+    public static final int MARKDOWN_COMMENT =
+            JavaLanguageLexer.MARKDOWN_COMMENT;
+
     /** Prevent instantiation. */
     private TokenTypes() {
     }

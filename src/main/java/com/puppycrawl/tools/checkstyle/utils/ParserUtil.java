@@ -39,6 +39,8 @@ public final class ParserUtil {
     private static final String BLOCK_MULTIPLE_COMMENT_BEGIN = "/*";
     /** Symbols with which multiple comment ends. */
     private static final String BLOCK_MULTIPLE_COMMENT_END = "*/";
+    /** Symbols with which a Markdown comment line starts. */
+    private static final String MARKDOWN_COMMENT_BEGIN = "///";
 
     /** Stop instances being created. */
     private ParserUtil() {
@@ -110,6 +112,66 @@ public final class ParserUtil {
         blockComment.addChild(blockCommentContent);
         blockComment.addChild(blockCommentClose);
         return blockComment;
+    }
+
+    /**
+     * Create Markdown comment from token.
+     *
+     * @param token Token object.
+     * @return DetailAST with MARKDOWN_COMMENT type.
+     */
+    public static DetailAST createMarkdownCommentNode(CommonToken token) {
+        final DetailAstImpl markdownComment = new DetailAstImpl();
+        markdownComment.setType(TokenTypes.MARKDOWN_COMMENT);
+        markdownComment.setText(MARKDOWN_COMMENT_BEGIN);
+        markdownComment.setLineNo(token.getLine());
+        markdownComment.setColumnNo(token.getCharPositionInLine());
+
+        final DetailAstImpl commentContent = new DetailAstImpl();
+        commentContent.setType(TokenTypes.COMMENT_CONTENT);
+        commentContent.setColumnNo(
+                token.getCharPositionInLine() + MARKDOWN_COMMENT_BEGIN.length());
+        commentContent.setLineNo(token.getLine());
+        commentContent.setText(stripMarkdownCommentPrefixes(token.getText()));
+
+        markdownComment.addChild(commentContent);
+        return markdownComment;
+    }
+
+    /**
+     * Strip exactly {@code ///} from the start of each line, after any
+     * leading spaces or tabs on continuation lines. Line terminators
+     * are normalized to {@code \n} and a single trailing terminator
+     * is dropped, matching the lexer normalization.
+     *
+     * @param text Markdown comment token text.
+     * @return comment content without {@code ///} prefixes.
+     */
+    private static String stripMarkdownCommentPrefixes(String text) {
+        String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
+        if (normalized.endsWith("\n")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        final String[] lines = normalized.split("\n", -1);
+        final StringBuilder content = new StringBuilder(normalized.length());
+        for (int index = 0; index < lines.length; index++) {
+            if (index > 0) {
+                content.append('\n');
+            }
+            final String line = lines[index];
+            int prefixIndex = 0;
+            while (prefixIndex < line.length()
+                    && (line.charAt(prefixIndex) == ' ' || line.charAt(prefixIndex) == '\t')) {
+                prefixIndex++;
+            }
+            if (line.startsWith(MARKDOWN_COMMENT_BEGIN, prefixIndex)) {
+                content.append(line.substring(prefixIndex + MARKDOWN_COMMENT_BEGIN.length()));
+            }
+            else {
+                content.append(line);
+            }
+        }
+        return content.toString();
     }
 
     /**

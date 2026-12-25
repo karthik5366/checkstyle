@@ -1,6 +1,6 @@
 /*
 CommentsIndentation
-tokens = (default)SINGLE_LINE_COMMENT, BLOCK_COMMENT_BEGIN
+tokens = (default)SINGLE_LINE_COMMENT, BLOCK_COMMENT_BEGIN, MARKDOWN_COMMENT
 
 
 */

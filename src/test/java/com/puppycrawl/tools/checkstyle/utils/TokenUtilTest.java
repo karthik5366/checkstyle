@@ -208,6 +208,12 @@ public class TokenUtilTest {
                 .that(TokenUtil.isCommentType(TokenTypes.COMMENT_CONTENT))
                 .isTrue();
         assertWithMessage("Should return true when valid type passed")
+                .that(TokenUtil.isCommentType(TokenTypes.MARKDOWN_COMMENT))
+                .isTrue();
+        assertWithMessage("Should return true when valid type passed")
+                .that(TokenUtil.isCommentType("MARKDOWN_COMMENT"))
+                .isTrue();
+        assertWithMessage("Should return true when valid type passed")
                 .that(TokenUtil.isCommentType("COMMENT_CONTENT"))
                 .isTrue();
         assertWithMessage("Should return false when invalid type passed")
@@ -224,7 +230,7 @@ public class TokenUtilTest {
 
         assertWithMessage("Invalid token total number")
             .that(tokenTypesTotalNumber)
-            .isEqualTo(203);
+            .isEqualTo(204);
     }
 
     @Test
@@ -234,10 +240,10 @@ public class TokenUtilTest {
 
         assertWithMessage("Invalid token length")
             .that(allTokenIds.length)
-            .isEqualTo(203);
+            .isEqualTo(204);
         assertWithMessage("invalid sum")
             .that(sum)
-            .isEqualTo(23139);
+            .isEqualTo(23386);
     }
 
     @Test

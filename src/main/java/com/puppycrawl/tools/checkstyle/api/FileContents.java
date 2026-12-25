@@ -53,6 +53,12 @@ public final class FileContents implements CommentListener {
      * The hack is it assumes that there is only one Javadoc comment per line.
      */
     private final Map<Integer, TextBlock> javadocComments = new HashMap<>();
+    /**
+     * Map of the Markdown comments indexed on the last line of the comment.
+     * The key uses the same convention as {@link #javadocComments}:
+     * {@code endLineNo - 1} (zero-based last line of the comment).
+     */
+    private final Map<Integer, TextBlock> markdownComments = new HashMap<>();
     /** Map of the C++ comments indexed on the first line of the comment. */
     private final Map<Integer, TextBlock> cppComments = new HashMap<>();
 
@@ -160,6 +166,46 @@ public final class FileContents implements CommentListener {
     public void reportBlockComment(String type, int startLineNo,
             int startColNo, int endLineNo, int endColNo) {
         reportBlockComment(startLineNo, startColNo, endLineNo, endColNo);
+    }
+
+    @Override
+    public void reportMarkdownComment(String content, int startLineNo,
+            int startColNo, int endLineNo, int endColNo) {
+        String normalized = content.replace("\r\n", "\n").replace('\r', '\n');
+        if (normalized.endsWith("\n")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        final String[] rawLines = normalized.split("\n", -1);
+        final String[] markdownText = new String[rawLines.length];
+        for (int index = 0; index < rawLines.length; index++) {
+            markdownText[index] = stripMarkdownPrefix(rawLines[index]);
+        }
+        final Comment comment = new Comment(markdownText, startColNo, endLineNo, endColNo);
+        // Same key convention as javadocComments: zero-based last line.
+        markdownComments.put(endLineNo - 1, comment);
+    }
+
+    /**
+     * Strip exactly {@code ///} from a Markdown comment line, after any
+     * leading spaces or tabs on continuation lines.
+     *
+     * @param line Markdown comment line.
+     * @return line content without the {@code ///} prefix.
+     */
+    private static String stripMarkdownPrefix(String line) {
+        int prefixIndex = 0;
+        while (prefixIndex < line.length()
+                && (line.charAt(prefixIndex) == ' ' || line.charAt(prefixIndex) == '\t')) {
+            prefixIndex++;
+        }
+        final String stripped;
+        if (line.startsWith("///", prefixIndex)) {
+            stripped = line.substring(prefixIndex + 3);
+        }
+        else {
+            stripped = line;
+        }
+        return stripped;
     }
 
     /**
@@ -306,7 +352,24 @@ public final class FileContents implements CommentListener {
             int startColNo, int endLineNo, int endColNo) {
         return hasIntersectionWithBlockComment(startLineNo, startColNo, endLineNo, endColNo)
                 || hasIntersectionWithSingleLineComment(startLineNo, startColNo, endLineNo,
+                        endColNo)
+                || hasIntersectionWithMarkdownComment(startLineNo, startColNo, endLineNo,
                         endColNo);
+    }
+
+    /**
+     * Checks if the specified position intersects with a Markdown comment.
+     *
+     * @param startLineNo the starting line number
+     * @param startColNo the starting column number
+     * @param endLineNo the ending line number
+     * @param endColNo the ending column number
+     * @return true if the positions intersects with a Markdown comment.
+     */
+    private boolean hasIntersectionWithMarkdownComment(int startLineNo, int startColNo,
+            int endLineNo, int endColNo) {
+        return markdownComments.values().stream()
+            .anyMatch(comment -> comment.intersects(startLineNo, startColNo, endLineNo, endColNo));
     }
 
     /**
@@ -370,6 +433,18 @@ public final class FileContents implements CommentListener {
      */
     public Map<Integer, List<TextBlock>> getBlockComments() {
         return Collections.unmodifiableMap(clangComments);
+    }
+
+    /**
+     * Returns a map of all Markdown comments. The key is the zero-based
+     * last line of the comment ({@code endLineNo - 1}), the same key
+     * convention as the Javadoc comments map, and the value is the
+     * comment {@link TextBlock} with {@code ///} stripped from each line.
+     *
+     * @return the map of Markdown comments
+     */
+    public Map<Integer, TextBlock> getMarkdownComments() {
+        return Collections.unmodifiableMap(markdownComments);
     }
 
     /**

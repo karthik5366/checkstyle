@@ -66,6 +66,7 @@ public class CommentsIndentationCheck extends AbstractCheck {
         return new int[] {
             TokenTypes.SINGLE_LINE_COMMENT,
             TokenTypes.BLOCK_COMMENT_BEGIN,
+            TokenTypes.MARKDOWN_COMMENT,
         };
     }
 
@@ -74,6 +75,7 @@ public class CommentsIndentationCheck extends AbstractCheck {
         return new int[] {
             TokenTypes.SINGLE_LINE_COMMENT,
             TokenTypes.BLOCK_COMMENT_BEGIN,
+            TokenTypes.MARKDOWN_COMMENT,
         };
     }
 
@@ -90,7 +92,8 @@ public class CommentsIndentationCheck extends AbstractCheck {
     @Override
     public void visitToken(DetailAST commentAst) {
         switch (commentAst.getType()) {
-            case TokenTypes.SINGLE_LINE_COMMENT, TokenTypes.BLOCK_COMMENT_BEGIN ->
+            case TokenTypes.SINGLE_LINE_COMMENT, TokenTypes.BLOCK_COMMENT_BEGIN,
+                    TokenTypes.MARKDOWN_COMMENT ->
                 visitComment(commentAst);
 
             default -> {
@@ -600,7 +603,8 @@ public class CommentsIndentationCheck extends AbstractCheck {
         return astType == TokenTypes.SINGLE_LINE_COMMENT
             || astType == TokenTypes.BLOCK_COMMENT_BEGIN
             || astType == TokenTypes.COMMENT_CONTENT
-            || astType == TokenTypes.BLOCK_COMMENT_END;
+            || astType == TokenTypes.BLOCK_COMMENT_END
+            || astType == TokenTypes.MARKDOWN_COMMENT;
     }
 
     /**
@@ -760,7 +764,8 @@ public class CommentsIndentationCheck extends AbstractCheck {
      */
     private static String getMessageKey(DetailAST comment) {
         final String msgKey;
-        if (comment.getType() == TokenTypes.SINGLE_LINE_COMMENT) {
+        if (comment.getType() == TokenTypes.SINGLE_LINE_COMMENT
+                || comment.getType() == TokenTypes.MARKDOWN_COMMENT) {
             msgKey = MSG_KEY_SINGLE;
         }
         else {
@@ -890,7 +895,8 @@ public class CommentsIndentationCheck extends AbstractCheck {
      */
     private boolean isTrailingComment(DetailAST comment) {
         final boolean isTrailingComment;
-        if (comment.getType() == TokenTypes.SINGLE_LINE_COMMENT) {
+        if (comment.getType() == TokenTypes.SINGLE_LINE_COMMENT
+                || comment.getType() == TokenTypes.MARKDOWN_COMMENT) {
             isTrailingComment = isTrailingSingleLineComment(comment);
         }
         else {
